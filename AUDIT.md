@@ -63,7 +63,7 @@ Légende : ✅ corrigé dans cette passe · 🔶 ouvert (à planifier).
 | 29 | Login : un échec du chargement des amis (non bloquant) faisait **afficher une erreur alors que la connexion avait réussi**. | ✅ Chargements annexes best-effort dans `SessionManager.openSession`. |
 | 30 | Formulaire : double soumission possible, pas d'indicateur de chargement, erreur serveur collée au champ même après correction, pas d'affichage du mot de passe. | ✅ Bouton désactivé + spinner, erreurs effacées à la saisie, œil afficher/masquer, autofill, « Entrée » pour valider. |
 | 31 | Intercepteur HTTP : refresh tenté sur les erreurs du login, refresh concurrents multiples, boucle potentielle, session expirée = `clearUserData` seul (tokens et socket conservés). | ✅ Pas de refresh sur `/auth/*`, refresh partagé, une seule ré-tentative, session expirée → nettoyage complet + retour à l'accueil avec message. |
-| 32 | **Rate limiting partagé par tous derrière nginx** : sans `trust proxy`, `req.ip` = IP du proxy → 50 req/min et 10 tentatives de login / 15 min **pour toute l'appli**. | ✅ `trust proxy` = 1 en production (surcharge : `TRUST_PROXY`). |
+| 32 | **Rate limiting partagé par tous derrière nginx** : sans `trust proxy`, `req.ip` = IP du proxy → 50 req/min et 10 tentatives de login / 15 min **pour toute l'appli**. | ✅ `trust proxy` = `loopback` (surcharge : `TRUST_PROXY`). |
 | 33 | Réglages : après un changement de RU, les Réglages rouverts réaffichaient l'ancien. | ✅ `user.restaurantId` mis à jour localement. |
 
 ---

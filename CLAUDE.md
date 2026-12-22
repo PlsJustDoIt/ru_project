@@ -25,7 +25,7 @@ flutter build apk              # Build Android APK
 ```
 
 ### Environment
-Backend requires `.env` in `backend/` with: `MONGO_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GINKO_API_KEY`, `NODE_ENV`. Optional: `CORS_ORIGINS`, `TRUST_PROXY` (default `1` in production — the API sits behind nginx; without it every client shares the proxy IP for rate limiting).
+Backend requires `.env` in `backend/` with: `MONGO_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GINKO_API_KEY`, `NODE_ENV`. Optional: `CORS_ORIGINS`, `TRUST_PROXY` (default `loopback` — the API sits behind nginx; without it every client shares the proxy IP for rate limiting).
 
 ## Architecture
 

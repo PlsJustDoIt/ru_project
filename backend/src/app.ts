@@ -10,12 +10,14 @@ import routes from './routes/routes.js';
 
 const app = express();
 
-// Derrière nginx, req.ip vaut l'IP du proxy : sans `trust proxy`, TOUS les
-// utilisateurs partagent le même compteur de rate limiting (50 req/min et 10
-// tentatives de login / 15 min pour toute l'appli). On fait confiance au
-// premier saut (nginx) en production ; surcharge possible via TRUST_PROXY.
+// Derrière nginx (même machine) : sans `trust proxy`, req.ip vaut 127.0.0.1
+// pour tout le monde et les rate limiters partagent un seul compteur (10 échecs
+// de login bloqueraient tous les utilisateurs). 'loopback' : X-Forwarded-For
+// n'est cru que si la requête vient du nginx local, donc un client qui
+// atteindrait le port directement ne peut pas falsifier son IP.
+// Surcharge possible via TRUST_PROXY.
 const parseTrustProxy = (value: string | undefined): boolean | number | string => {
-    if (value === undefined || value === '') return isProduction ? 1 : false;
+    if (value === undefined || value === '') return 'loopback';
     if (value === 'true') return true;
     if (value === 'false') return false;
     const asNumber = Number(value);

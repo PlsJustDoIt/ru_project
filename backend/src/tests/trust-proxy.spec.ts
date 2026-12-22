@@ -1,10 +1,9 @@
 import { parseTrustProxy } from '../app.js';
 
 describe('parseTrustProxy', () => {
-    it('par défaut : désactivé hors production', () => {
-        // Les tests tournent avec NODE_ENV=test.
-        expect(parseTrustProxy(undefined)).toBe(false);
-        expect(parseTrustProxy('')).toBe(false);
+    it('par défaut : seul le proxy local est de confiance', () => {
+        expect(parseTrustProxy(undefined)).toBe('loopback');
+        expect(parseTrustProxy('')).toBe('loopback');
     });
 
     it('accepte booléens, nombre de sauts et listes de sous-réseaux', () => {
