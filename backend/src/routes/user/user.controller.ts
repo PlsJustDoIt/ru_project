@@ -5,6 +5,7 @@ import { compare } from 'bcrypt';
 import { getUserByUsername, levenshteinDistance, TEXT_MAX_LENGTH, TEXT_MIN_LENGTH } from './user.service.js';
 import { findRestaurantByAnyId, findRestaurantById } from '../ru/ru.service.js';
 import FriendRequest from '../../models/friendsRequest.js';
+import { notifyFriendAccepted, notifyFriendRequest } from './friend-notify.service.js';
 import BugReport from '../../models/bugReport.js';
 import { bugReportPath } from '../../config.js';
 import { join } from 'path';
@@ -377,6 +378,8 @@ const sendFriendRequest = async (req: Request, res: Response) => {
                 await receiver.save();
             }
             await existingReverseRequest.deleteOne();
+            // Demande croisée : c'est l'auteur de la première qui l'apprend.
+            notifyFriendAccepted(receiver, sender);
             return res.json({ message: 'Friend request accepted', friend: receiver });
         }
 
@@ -388,6 +391,7 @@ const sendFriendRequest = async (req: Request, res: Response) => {
 
         const friendsRequest = new FriendRequest(friendRequestData);
         await friendsRequest.save();
+        notifyFriendRequest(sender, receiver);
         return res.json({ message: 'Friend request sent', friend: receiver });
     } catch (err: unknown) {
         logger.error('Could not send friend request : ' + err);
@@ -423,6 +427,9 @@ const acceptFriendRequest = async (req: Request, res: Response) => {
 
         // Temp delete the friend request for now (TODO : use status field)
         await friendRequest.deleteOne();
+        if (sender && receiver) {
+            notifyFriendAccepted(sender, receiver);
+        }
 
         return res.json({ message: `Friend request accepted ` });
     } catch (err: unknown) {
