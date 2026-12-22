@@ -8,6 +8,8 @@ import Message from '../../models/message.js';
 import Room from '../../models/room.js';
 import logger from '../../utils/logger.js';
 import { socketHandler } from '../../utils/socket.js';
+import { PushMessage, setPushSender } from '../../utils/push.js';
+import Device from '../../models/device.js';
 import { initGlobalRoom, MESSAGES_PAGE_SIZE, MAX_MESSAGE_LENGTH } from './socket.service.js';
 
 let mongoServer: MongoMemoryServer;
@@ -97,6 +99,54 @@ describe('Chat REST (accès aux rooms, historique, suppression)', () => {
         const history = await fetchMessages(bob, roomName);
         expect(history.statusCode).toBe(200);
         expect(history.body.messages).toHaveLength(1);
+    });
+
+    describe('notifications push', () => {
+        let sent: PushMessage[];
+        let pushed: Promise<void>;
+
+        beforeEach(async () => {
+            await Device.deleteMany({});
+            for (const [fid, user] of [['tel-alice', alice], ['tel-bob', bob], ['tel-carol', carol]] as const) {
+                await Device.create({ fid, user: user.id, platform: 'android', lastSeenAt: new Date() });
+            }
+            sent = [];
+            pushed = new Promise((resolve) => {
+                setPushSender(async (message) => {
+                    sent.push(message);
+                    resolve();
+                    return [];
+                });
+            });
+        });
+
+        afterEach(() => setPushSender(null));
+
+        it('un message privé prévient l\'autre participant, sans son contenu', async () => {
+            const roomName = privateRoom(alice, bob);
+            await send(alice, roomName, 'texte-tres-secret');
+            await pushed;
+            expect(sent).toHaveLength(1);
+            expect(sent[0].fids).toEqual(['tel-bob']);
+            expect(sent[0].title).toBe('alice');
+            expect(sent[0].data).toEqual({ type: 'message', roomName, senderId: alice.id });
+            expect(JSON.stringify(sent)).not.toContain('texte-tres-secret');
+        });
+
+        it('le Global ne prévient personne', async () => {
+            await send(alice, 'Global', 'salut');
+            // Un message privé ensuite : seul son push doit être parti.
+            await send(alice, privateRoom(alice, bob), 'coucou');
+            await pushed;
+            expect(sent).toHaveLength(1);
+            expect(sent[0].data.roomName).toBe(privateRoom(alice, bob));
+        });
+
+        it('un Firebase muet ne retarde pas la réponse', async () => {
+            setPushSender(() => new Promise(() => undefined));
+            const res = await send(alice, privateRoom(alice, bob), 'coucou');
+            expect(res.statusCode).toBe(201);
+        });
     });
 
     it('refuse d\'ouvrir une conversation avec un non-ami', async () => {
