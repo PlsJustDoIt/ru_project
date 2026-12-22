@@ -44,16 +44,6 @@ object MenuWidgetData {
 
     private const val NOT_COMMUNICATED = "menu non communiqué"
 
-    /** Ordre d'affichage des catégories du flux CROUS (les autres suivent). */
-    private val CATEGORY_ORDER = listOf(
-        "Entrées",
-        "Cuisine traditionnelle",
-        "Menu végétalien",
-        "Pizza",
-        "Cuisine italienne",
-        "Grill",
-    )
-
     data class Row(val category: String, val dishes: String)
 
     data class Day(val date: String, val closedMessage: String?, val rows: List<Row>)
@@ -182,7 +172,7 @@ object MenuWidgetData {
 
     /**
      * Parse le format brut de `GET /ru/menus` :
-     * `[{date, fermeture}]` ou `[{date, "<catégorie>": String | [String]}]`.
+     * `[{date, fermeture}]` ou `[{date, plats: {"<catégorie>": [String]}}]`.
      */
     private fun parseDays(json: String?): List<Day> {
         if (json.isNullOrBlank()) return emptyList()
@@ -195,7 +185,7 @@ object MenuWidgetData {
                 if (obj.has("fermeture")) {
                     Day(date, obj.optString("fermeture"), emptyList())
                 } else {
-                    Day(date, null, parseRows(obj))
+                    Day(date, null, parseRows(obj.optJSONObject("plats")))
                 }
             }.sortedBy { it.date }
         } catch (e: Exception) {
@@ -204,11 +194,11 @@ object MenuWidgetData {
         }
     }
 
-    private fun parseRows(obj: JSONObject): List<Row> {
-        val keys = obj.keys().asSequence().filter { it != "date" }.toList()
-        val ordered = CATEGORY_ORDER.filter { it in keys } + keys.filter { it !in CATEGORY_ORDER }
-        return ordered.mapNotNull { category ->
-            val dishes = when (val value = obj.opt(category)) {
+    /** Catégories libres, affichées dans l'ordre du flux CROUS. */
+    private fun parseRows(plats: JSONObject?): List<Row> {
+        if (plats == null) return emptyList()
+        return plats.keys().asSequence().toList().mapNotNull { category ->
+            val dishes = when (val value = plats.opt(category)) {
                 is JSONArray -> (0 until value.length()).map { value.optString(it) }
                 is String -> listOf(value)
                 else -> emptyList()

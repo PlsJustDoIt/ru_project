@@ -89,7 +89,8 @@ class MenuHomeWidget {
       } else if (menus.isNotEmpty) {
         await HomeWidget.saveWidgetData<String>(keyStatus, 'ok');
         await HomeWidget.saveWidgetData<String>(
-            keyMenusJson, jsonEncode(menus.map(_toRawJson).toList()));
+            // Menu.toJson = format de `GET /ru/menus`, celui du parseur natif.
+            keyMenusJson, jsonEncode(menus.map((m) => m.toJson()).toList()));
         await _markFetched();
       } else if (!sameRestaurant) {
         // Nouveau RU mais pas de données : on vide l'ancien cache et on force
@@ -108,16 +109,6 @@ class MenuHomeWidget {
 
   static Future<void> _markFetched() => HomeWidget.saveWidgetData<String>(
       keyFetchedAt, DateTime.now().millisecondsSinceEpoch.toString());
-
-  /// Remet un [Menu] au format brut renvoyé par `GET /ru/menus`
-  /// (`{date, fermeture}` ou `{date, <catégorie>: String|List}`), le seul que
-  /// le parseur natif connaît.
-  static Map<String, dynamic> _toRawJson(Menu menu) {
-    if (menu.isClosed()) {
-      return {'date': menu.date, 'fermeture': menu.fermeture};
-    }
-    return {'date': menu.date, ...?menu.plats};
-  }
 
   /// Le lanceur sait-il épingler un widget depuis l'app (Android 8+) ?
   static Future<bool> canRequestPin() async {
