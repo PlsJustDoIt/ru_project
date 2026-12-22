@@ -53,3 +53,6 @@ backend/tsconfig.tsbuildinfo
 
 # Maquettes de brainstorming (visual companion)
 .superpowers/
+
+# Clé privée du compte de service Firebase (push)
+firebase-service-account*.json
