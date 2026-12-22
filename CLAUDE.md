@@ -33,7 +33,7 @@ Backend requires `.env` in `backend/` with: `MONGO_URI`, `JWT_ACCESS_SECRET`, `J
 - **Entry**: `server.ts` (DB connect, Socket.IO init) → `app.ts` (Express middleware, route mounting)
 - **Routes** (`routes/`): Organized by domain — `auth/`, `user/`, `socket/`, `ru/`, `ginko/`, `sector/`. Each has controller + service files. All prefixed under `/api/`.
 - **Models** (`models/`): Mongoose schemas — User (bcrypt-hashed passwords, role-based), Room, Message, Sector (auto-increment sectorId per restaurant), Restaurant, BugReport, FriendRequest, SectorSession.
-- **Auth**: JWT access + refresh token pattern. Middleware in `middleware/` verifies tokens. Rate limiting: 50 req/min (admin excluded).
+- **Auth**: JWT access + refresh token pattern. Middleware in `middleware/` verifies tokens. Rate limiting (per IP, sized for a shared campus IP): 600 req/min; login counts failures only (10 per IP+account, 100 per IP / 15 min); register 50 / 15 min. The admin process only limits its own login.
 - **Real-time**: `utils/socket.ts` — SocketHandler class manages Socket.IO connections, user online tracking, room-based messaging.
 - **Admin**: AdminJS dashboard with Mongoose adapter (User, BugReport, Sector resources). Custom React components in `components/`.
 - **External APIs**: CROUS menu XML (`xml2js` parsing), Ginko bus API (`axios`).
