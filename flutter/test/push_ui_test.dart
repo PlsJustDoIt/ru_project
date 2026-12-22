@@ -137,6 +137,8 @@ class Harness {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     });
     await tester.pumpAndSettle();
+    // Laisse finir ce que le tap a lancé dans la zone réelle.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
   }
 }
 
@@ -163,6 +165,19 @@ void main() {
             ..launchTap = messageTap('bob'));
       await app.start(tester);
       expect(find.text('CHAT ami-bob'), findsOneWidget);
+    });
+
+    testWidgets('le bandeau in-app disparaît à l\'ouverture', (tester) async {
+      final app = Harness();
+      await app.start(tester);
+      ScaffoldMessenger.of(tester.element(find.text('PAGE Carte')))
+          .showSnackBar(const SnackBar(
+              content: Text('BANDEAU'), duration: Duration(minutes: 1)));
+      await tester.pumpAndSettle();
+      expect(find.text('BANDEAU'), findsOneWidget);
+      await app.tap(tester, messageTap('bob'));
+      expect(find.text('CHAT ami-bob'), findsOneWidget);
+      expect(find.text('BANDEAU'), findsNothing);
     });
 
     testWidgets('conversation déjà affichée : rien n\'est empilé',

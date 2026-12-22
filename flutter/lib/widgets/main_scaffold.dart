@@ -80,6 +80,8 @@ class _MainScaffoldState extends State<MainScaffold> {
         context.read<NotificationProvider?>()?.currentRoom == tap.roomName) {
       return;
     }
+    // Le bandeau in-app annonce la même chose et masquerait la saisie.
+    ScaffoldMessenger.of(context).clearSnackBars();
     final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
     _selectTab(tap.isMessage ? kMessagesTabLabel : kFriendsTabLabel);
     if (!tap.isMessage) return;
