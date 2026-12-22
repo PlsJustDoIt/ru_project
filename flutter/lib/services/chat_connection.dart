@@ -64,6 +64,7 @@ const _socketEvents = [
   'receive_delete_message',
   'receive_delete_all_messages',
   'notify_message',
+  'notify_friend',
   'error',
 ];
 
@@ -95,7 +96,11 @@ class ChatConnection extends ChangeNotifier {
   final StreamController<ChatEvent> _events =
       StreamController<ChatEvent>.broadcast();
 
+  final StreamController<FriendNotified> _friendEvents =
+      StreamController<FriendNotified>.broadcast();
+
   Stream<ChatEvent> get events => _events.stream;
+  Stream<FriendNotified> get friendEvents => _friendEvents.stream;
   bool get isConnected => _isConnected;
   String? get currentRoom => _currentRoom;
 
@@ -157,6 +162,7 @@ class ChatConnection extends ChangeNotifier {
     socket.on('receive_delete_message', _onDeleteMessage);
     socket.on('receive_delete_all_messages', _onDeleteAll);
     socket.on('notify_message', _onNotifyMessage);
+    socket.on('notify_friend', _onNotifyFriend);
     socket.on('error', (data) => logger.e('Socket error: $data'));
     socket.connect();
   }
@@ -268,6 +274,20 @@ class ChatConnection extends ChangeNotifier {
     }
   }
 
+  void _onNotifyFriend(dynamic data) {
+    try {
+      final payload = _payload(data);
+      final type = payload['type'];
+      if (type != 'request' && type != 'accepted') return;
+      _friendEvents.add(FriendNotified(
+        accepted: type == 'accepted',
+        username: payload['username'] as String,
+      ));
+    } catch (e) {
+      logger.e('ChatConnection: parse notify_friend: $e');
+    }
+  }
+
   void _onDeleteMessage(dynamic data) {
     try {
       final payload = _payload(data);
@@ -294,6 +314,7 @@ class ChatConnection extends ChangeNotifier {
   void dispose() {
     disconnect();
     _events.close();
+    _friendEvents.close();
     super.dispose();
   }
 }

@@ -18,6 +18,9 @@ import 'package:ru_project/widgets/welcome/restaurant_picker.dart';
 /// Libellé de l'onglet de messagerie (badge de non-lus, bandeau « Voir »).
 const String kMessagesTabLabel = 'Messages';
 
+/// Libellé de l'onglet des amis (bandeau « Voir » des demandes d'ami).
+const String kFriendsTabLabel = 'Amis';
+
 class MainScaffold extends StatefulWidget {
   const MainScaffold({super.key, this.destinations});
 
@@ -31,6 +34,7 @@ class MainScaffold extends StatefulWidget {
 class _MainScaffoldState extends State<MainScaffold> {
   int _index = 0;
   StreamSubscription<MessageNotified>? _bannerSub;
+  StreamSubscription<FriendNotified>? _friendBannerSub;
   bool _guestBannerDismissed = false;
 
   List<MainDestination> get _destinations =>
@@ -40,27 +44,44 @@ class _MainScaffoldState extends State<MainScaffold> {
   void initState() {
     super.initState();
     final notifications = context.read<NotificationProvider?>();
-    _bannerSub = notifications?.banners.listen(_showBanner);
+    _bannerSub = notifications?.banners.listen(_showMessageBanner);
+    _friendBannerSub = notifications?.friendBanners.listen(_showFriendBanner);
   }
 
-  void _showBanner(MessageNotified event) {
+  void _showMessageBanner(MessageNotified event) {
+    final sender = event.message.sender;
+    _showBanner(
+      event.roomName == 'Global'
+          ? '$sender a écrit dans Global'
+          : '$sender t\'a écrit',
+      tabLabel: kMessagesTabLabel,
+    );
+  }
+
+  void _showFriendBanner(FriendNotified event) {
+    _showBanner(
+      event.accepted
+          ? '${event.username} et toi êtes amis'
+          : '${event.username} veut t\'ajouter en ami',
+      tabLabel: kFriendsTabLabel,
+    );
+  }
+
+  /// Bandeau court ; « Voir » mène à l'onglet [tabLabel] si on n'y est pas.
+  void _showBanner(String text, {required String tabLabel}) {
     if (!mounted) return;
-    final messagesIndex =
-        _destinations.indexWhere((d) => d.label == kMessagesTabLabel);
-    final isGlobal = event.roomName == 'Global';
+    final tabIndex = _destinations.indexWhere((d) => d.label == tabLabel);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(isGlobal
-            ? '${event.message.sender} a écrit dans Global'
-            : '${event.message.sender} t\'a écrit'),
+        content: Text(text),
         duration: const Duration(seconds: 3),
-        action: messagesIndex == -1 || messagesIndex == _index
+        action: tabIndex == -1 || tabIndex == _index
             ? null
             : SnackBarAction(
                 label: 'Voir',
                 onPressed: () {
-                  if (mounted) setState(() => _index = messagesIndex);
+                  if (mounted) setState(() => _index = tabIndex);
                 },
               ),
       ));
@@ -119,6 +140,7 @@ class _MainScaffoldState extends State<MainScaffold> {
   @override
   void dispose() {
     _bannerSub?.cancel();
+    _friendBannerSub?.cancel();
     super.dispose();
   }
 

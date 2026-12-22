@@ -69,4 +69,22 @@ void main() {
     provider.reset();
     expect(provider.totalUnread, 0);
   });
+
+  test('relaie les demandes d\'ami vers friendBanners', () async {
+    final (fake, provider) = await setup();
+    final banners = <String>[];
+    provider.friendBanners.listen((e) => banners.add(e.username));
+    fake.fire('notify_friend', {'type': 'request', 'username': 'alice'});
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(banners, ['alice']);
+    expect(provider.totalUnread, 0);
+  });
+
+  test('currentRoom expose la conversation affichée', () async {
+    final (_, provider) = await setup();
+    expect(provider.currentRoom, isNull);
+    provider.setCurrentRoom('a_b');
+    expect(provider.currentRoom, 'a_b');
+  });
 }

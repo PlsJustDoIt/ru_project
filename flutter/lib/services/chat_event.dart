@@ -33,3 +33,11 @@ class MessageNotified extends ChatEvent {
 class ChatResynced extends ChatEvent {
   const ChatResynced(super.roomName);
 }
+
+/// Notif d'amitié, sans room : [username] a envoyé une demande d'ami, ou a
+/// accepté la nôtre si [accepted].
+class FriendNotified {
+  const FriendNotified({required this.accepted, required this.username});
+  final bool accepted;
+  final String username;
+}

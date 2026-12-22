@@ -13,6 +13,7 @@ import 'package:ru_project/services/feedback_service.dart';
 import 'package:ru_project/services/menu_home_widget.dart';
 import 'package:ru_project/services/friend_service.dart';
 import 'package:ru_project/services/ginko_service.dart';
+import 'package:ru_project/services/logger.dart';
 import 'package:ru_project/services/restaurant_service.dart';
 import 'package:ru_project/services/secure_storage.dart';
 import 'package:ru_project/services/session_manager.dart';
@@ -52,6 +53,16 @@ void main() async {
     currentUserId: () => userProvider.user?.id,
     currentUsername: () => userProvider.user?.username,
   );
+  // Nouvel ami : sa conversation doit apparaître dans Messages sans attendre
+  // un rafraîchissement manuel.
+  chatConnection.friendEvents.where((event) => event.accepted).listen((_) async {
+    try {
+      final friends = await friendService.getFriends();
+      if (userProvider.isConnected) userProvider.setFriends(friends);
+    } catch (e) {
+      logger.e('main: amis non rafraîchis: $e');
+    }
+  });
   final ginkoService = GinkoService(dio: apiClient.dio);
   final feedbackService = FeedbackService(dio: apiClient.dio);
 

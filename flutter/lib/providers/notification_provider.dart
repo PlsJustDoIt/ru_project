@@ -16,10 +16,15 @@ class NotificationProvider extends ChangeNotifier {
   })  : _currentUserId = currentUserId ?? (() => null),
         _currentUsername = currentUsername ?? (() => null) {
     _sub = _connection.events.listen(_onEvent);
+    _friendSub = _connection.friendEvents.listen((event) {
+      _friendBanners.add(event);
+      HapticFeedback.lightImpact();
+    });
   }
 
   final ChatConnection _connection;
   StreamSubscription<ChatEvent>? _sub;
+  StreamSubscription<FriendNotified>? _friendSub;
 
   /// Identité de l'utilisateur courant, lue à chaque événement (elle change
   /// au login / logout / changement de pseudo), pour ignorer ses propres
@@ -35,6 +40,15 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Un nouvel arrivé dans une conversation non ouverte -> bandeau « X t'a écrit ».
   Stream<MessageNotified> get banners => _banners.stream;
+
+  final StreamController<FriendNotified> _friendBanners =
+      StreamController<FriendNotified>.broadcast();
+
+  /// Demande d'ami reçue ou acceptée -> bandeau.
+  Stream<FriendNotified> get friendBanners => _friendBanners.stream;
+
+  /// Conversation actuellement à l'écran, ou null.
+  String? get currentRoom => _currentRoom;
 
   int get totalUnread => _unread.values.fold(0, (a, b) => a + b);
   int unreadFor(String room) => _unread[room] ?? 0;
@@ -82,7 +96,9 @@ class NotificationProvider extends ChangeNotifier {
   @override
   void dispose() {
     _sub?.cancel();
+    _friendSub?.cancel();
     _banners.close();
+    _friendBanners.close();
     super.dispose();
   }
 }
