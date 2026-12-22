@@ -3,6 +3,7 @@ import auth from '../../middleware/auth.js';
 import optionalAuth from '../../middleware/optionalAuth.js';
 import rateLimit from 'express-rate-limit';
 import { acceptFriendRequest, declineFriendRequest, getFriendRequests, getUserFriends, getUserInformation, removeFriend, searchUsers, sendBugReport, sendFriendRequest, updatePassword, updateProfilePicture, updateRestaurant, updateStatus, updateUsername } from './user.controller.js';
+import { deleteDevice, putDevice } from './device.controller.js';
 import { convertAndCompress, uploadAvatar, uploadBugReport } from '../../utils/multer.js';
 const router = Router();
 
@@ -43,6 +44,10 @@ router.get('/friend-requests', auth, getFriendRequests);
 router.post('/send-friend-request', auth, sendFriendRequest);
 router.post('/accept-friend-request', auth, acceptFriendRequest);
 router.post('/decline-friend-request', auth, declineFriendRequest);
+// appareils à prévenir par notification push
+router.put('/devices', auth, putDevice);
+router.delete('/devices', auth, deleteDevice);
+
 router.post('/send-bug-report', bugReportLimiter, optionalAuth, uploadBugReport.single('screenshot'), convertAndCompress, sendBugReport);
 
 export default router;

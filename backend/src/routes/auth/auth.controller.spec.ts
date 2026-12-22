@@ -1,6 +1,7 @@
 jest.mock('jsonwebtoken');
 jest.mock('../../models/refreshToken.js');
 jest.mock('../../models/user.js');
+jest.mock('../../models/device.js');
 jest.mock('./auth.service.js');
 jest.mock('fs/promises', () => ({
     unlink: jest.fn(), // On mocke `unlink` mais sans comportement défini
