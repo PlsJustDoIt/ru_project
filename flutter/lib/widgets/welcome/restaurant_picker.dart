@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ru_project/models/restaurant.dart';
 import 'package:ru_project/services/restaurant_service.dart';
-import 'package:ru_project/widgets/restaurant_selector_list.dart';
+import 'package:ru_project/widgets/restaurant_selector/restaurant_selector.dart';
 
-/// Écran de sélection d'un restaurant. Réutilisé par l'onboarding invité,
-/// l'inscription et le changement de RU invité.
+/// Écran de sélection d'un restaurant : onboarding invité, inscription,
+/// changement de RU invité et réglages.
 class RestaurantPicker extends StatefulWidget {
   const RestaurantPicker({
     super.key,
@@ -29,11 +29,8 @@ class RestaurantPicker extends StatefulWidget {
 }
 
 class _RestaurantPickerState extends State<RestaurantPicker> {
-  List<RestaurantPartial> _restaurants = [];
-  RestaurantPartial? _selected;
-  bool _loading = true;
-  bool _submitting = false;
-  String? _error;
+  List<RestaurantPartial>? _restaurants;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -45,78 +42,46 @@ class _RestaurantPickerState extends State<RestaurantPicker> {
     final service = Provider.of<RestaurantService>(context, listen: false);
     try {
       final restaurants = await service.getRestaurants();
-      if (!mounted) return;
-      setState(() {
-        _restaurants = restaurants;
-        _loading = false;
-        if (restaurants.isNotEmpty) {
-          _selected = restaurants.firstWhere(
-            (r) => r.restaurantId == widget.initialRestaurantId,
-            // Pas de pré-sélection : on évite le 1er de la liste (tri
-            // alphabétique = souvent une cafétéria) au profit du RU principal.
-            orElse: () => restaurants.firstWhere(
-              (r) => r.restaurantId == 'r135',
-              orElse: () => restaurants.first,
-            ),
-          );
-        }
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Impossible de charger les restaurants.';
-      });
+      if (mounted) setState(() => _restaurants = restaurants);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
     }
   }
 
-  Future<void> _confirm() async {
-    final selected = _selected;
-    if (selected == null) return;
-    setState(() => _submitting = true);
-    await widget.onSelected(context, selected);
-    if (mounted) setState(() => _submitting = false);
+  void _retry() {
+    setState(() => _failed = false);
+    _load();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-                  ? Center(child: Text(_error!))
-                  : Column(
-                      children: [
-                        const Text('Choisissez votre restaurant universitaire',
-                            style: TextStyle(fontSize: 18)),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: RestaurantSelectorList(
-                            restaurants: _restaurants,
-                            selectedId: _selected?.restaurantId,
-                            onSelect: (r) => setState(() => _selected = r),
-                          ),
-                        ),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed:
-                                (_selected == null || _submitting) ? null : _confirm,
-                            child: _submitting
-                                ? const SizedBox(
-                                    height: 20, width: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2))
-                                : Text(widget.confirmLabel),
-                          ),
-                        ),
-                      ],
-                    ),
+      body: SafeArea(child: _body()),
+    );
+  }
+
+  Widget _body() {
+    if (_failed) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Impossible de charger les restaurants.'),
+            TextButton(onPressed: _retry, child: const Text('Réessayer')),
+          ],
         ),
-      ),
+      );
+    }
+    final restaurants = _restaurants;
+    if (restaurants == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return RestaurantSelector(
+      restaurants: restaurants,
+      initialId: widget.initialRestaurantId,
+      confirmLabel: widget.confirmLabel,
+      onConfirm: (restaurant) => widget.onSelected(context, restaurant),
     );
   }
 }
