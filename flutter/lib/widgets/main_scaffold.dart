@@ -2,15 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:ru_project/models/user.dart';
 import 'package:ru_project/navigation/app_navigation.dart';
 import 'package:ru_project/providers/notification_provider.dart';
 import 'package:ru_project/providers/restaurant_provider.dart';
 import 'package:ru_project/providers/user_provider.dart';
+import 'package:ru_project/services/chat_connection.dart';
 import 'package:ru_project/services/chat_event.dart';
+import 'package:ru_project/services/friend_service.dart';
+import 'package:ru_project/services/logger.dart';
+import 'package:ru_project/services/push/push_service.dart';
 import 'package:ru_project/services/secure_storage.dart';
 import 'package:ru_project/services/session_manager.dart';
 import 'package:ru_project/widgets/bug_report_action.dart';
+import 'package:ru_project/widgets/chat_ui.dart';
 import 'package:ru_project/widgets/navigation/main_destinations.dart';
+import 'package:ru_project/widgets/push_prompt.dart';
 import 'package:ru_project/widgets/welcome/login.dart';
 import 'package:ru_project/widgets/welcome/register.dart';
 import 'package:ru_project/widgets/welcome/restaurant_picker.dart';
@@ -22,10 +29,13 @@ const String kMessagesTabLabel = 'Messages';
 const String kFriendsTabLabel = 'Amis';
 
 class MainScaffold extends StatefulWidget {
-  const MainScaffold({super.key, this.destinations});
+  const MainScaffold({super.key, this.destinations, this.chatOpener = openChat});
 
   /// Injectable pour les tests ; par défaut [kMainDestinations].
   final List<MainDestination>? destinations;
+
+  /// Ouvre une conversation ; injectable pour les tests.
+  final ChatOpener chatOpener;
 
   @override
   State<MainScaffold> createState() => _MainScaffoldState();
@@ -35,6 +45,7 @@ class _MainScaffoldState extends State<MainScaffold> {
   int _index = 0;
   StreamSubscription<MessageNotified>? _bannerSub;
   StreamSubscription<FriendNotified>? _friendBannerSub;
+  PushService? _push;
   bool _guestBannerDismissed = false;
 
   List<MainDestination> get _destinations =>
@@ -46,6 +57,64 @@ class _MainScaffoldState extends State<MainScaffold> {
     final notifications = context.read<NotificationProvider?>();
     _bannerSub = notifications?.banners.listen(_showMessageBanner);
     _friendBannerSub = notifications?.friendBanners.listen(_showFriendBanner);
+    _push = context.read<PushService?>()?..addListener(_openPendingTap);
+    // Appli lancée depuis une notification : le tap précède cet écran.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingTap());
+  }
+
+  void _selectTab(String label) {
+    final index = _destinations.indexWhere((d) => d.label == label);
+    if (index != -1) setState(() => _index = index);
+  }
+
+  /// Ouvre l'écran visé par la notification touchée, s'il y en a une.
+  Future<void> _openPendingTap() async {
+    if (!mounted) return;
+    final tap = _push?.takePendingTap();
+    final userProvider = context.read<UserProvider?>();
+    final user = userProvider?.user;
+    // Invité ou déconnecté : la notification ne le concerne pas.
+    if (tap == null || userProvider == null || user == null) return;
+
+    if (tap.isMessage &&
+        context.read<NotificationProvider?>()?.currentRoom == tap.roomName) {
+      return;
+    }
+    final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
+    _selectTab(tap.isMessage ? kMessagesTabLabel : kFriendsTabLabel);
+    if (!tap.isMessage) return;
+
+    final friend = await _findFriend(userProvider, tap.senderId!);
+    // Notification d'un autre compte, ou ami retiré : on reste sur Messages.
+    if (friend == null ||
+        !mounted ||
+        ChatConnection.privateRoomName(user.id, friend.id) != tap.roomName) {
+      return;
+    }
+    // L'utilisateur a navigué pendant le chargement : ne pas l'interrompre.
+    if (navigator.canPop()) return;
+    await widget.chatOpener(
+      context,
+      roomName: tap.roomName!,
+      title: friend.username,
+      actualUser: user,
+      friend: friend,
+    );
+  }
+
+  /// Cherche l'ami, en rechargeant la liste s'il est trop récent pour y être.
+  Future<Friend?> _findFriend(UserProvider userProvider, String id) async {
+    Friend? known() =>
+        userProvider.friends.where((friend) => friend.id == id).firstOrNull;
+    if (known() != null) return known();
+    try {
+      final friends = await context.read<FriendService>().getFriends();
+      if (!userProvider.isConnected) return null;
+      userProvider.setFriends(friends);
+    } catch (e) {
+      logger.e('MainScaffold: amis non rechargés: $e');
+    }
+    return known();
   }
 
   void _showMessageBanner(MessageNotified event) {
@@ -141,6 +210,7 @@ class _MainScaffoldState extends State<MainScaffold> {
   void dispose() {
     _bannerSub?.cancel();
     _friendBannerSub?.cancel();
+    _push?.removeListener(_openPendingTap);
     super.dispose();
   }
 
@@ -221,6 +291,7 @@ class _MainScaffoldState extends State<MainScaffold> {
       body: Column(
         children: [
           if (isGuest && !_guestBannerDismissed) _guestBanner(),
+          if (!isGuest) const PushPrompt(),
           Expanded(child: current.builder(context)),
         ],
       ),

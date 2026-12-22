@@ -6,6 +6,7 @@ import 'package:ru_project/providers/user_provider.dart';
 import 'package:ru_project/services/menu_home_widget.dart';
 import 'package:ru_project/services/restaurant_service.dart';
 import 'package:ru_project/services/user_service.dart';
+import 'package:ru_project/widgets/push_settings.dart';
 import 'package:ru_project/widgets/welcome/restaurant_picker.dart';
 
 class SettingsWidget extends StatefulWidget {
@@ -123,9 +124,9 @@ class _SettingsWidgetState extends State<SettingsWidget> {
         ),
         title: const Text('Paramètres'),
       ),
-      body: Center(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 24),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Text(
               'Choix de votre restaurant universitaire',
@@ -154,6 +155,7 @@ class _SettingsWidgetState extends State<SettingsWidget> {
               ),
             ),
             if (_saving) const CircularProgressIndicator(),
+            const PushSettingsSection(),
             if (_canPinWidget)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
