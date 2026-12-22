@@ -73,6 +73,9 @@ dependencies:
   flutter_map_marker_cluster: ^8.4.4
   latlong2: ^0.10.1
   geolocator: ^14.0.2
+  # Figés : les versions suivantes exigent Flutter 3.44 (projet en 3.35.6).
+  firebase_core: 5.1.0
+  firebase_messaging: 17.0.1
 
 dev_dependencies:
   flutter_test:
