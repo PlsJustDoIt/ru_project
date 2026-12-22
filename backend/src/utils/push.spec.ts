@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import Device from '../models/device.js';
 import logger from './logger.js';
-import { initPush, PushMessage, pushFriendAccepted, pushFriendRequest, pushPrivateMessage, setPushSender } from './push.js';
+import { initPush, PushMessage, pushFriendAccepted, pushFriendRequest, pushPrivateMessage, setPushSender, toFirebaseMessage } from './push.js';
 
 let mongoServer: MongoMemoryServer;
 const bob = new mongoose.Types.ObjectId().toString();
@@ -44,6 +44,13 @@ describe('push', () => {
     afterAll(async () => {
         await mongoose.disconnect();
         await mongoServer.stop();
+    });
+
+    it('web : un nouveau message de la même conversation alerte de nouveau', () => {
+        const { webpush } = toFirebaseMessage({
+            fids: ['pc-bob'], title: 'alice', body: 'Nouveau message', tag: 'a_b', ttlSeconds: 60, data: {},
+        });
+        expect(webpush?.notification).toMatchObject({ tag: 'a_b', renotify: true });
     });
 
     it('message privé : appareils du destinataire seulement', async () => {

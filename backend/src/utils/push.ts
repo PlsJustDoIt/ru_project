@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { cert, initializeApp } from 'firebase-admin/app';
-import { getMessaging } from 'firebase-admin/messaging';
+import { getMessaging, FidMulticastMessage } from 'firebase-admin/messaging';
 import Device from '../models/device.js';
 import logger from './logger.js';
 
@@ -32,29 +32,33 @@ export const setPushSender = (newSender: PushSender | null): void => {
     sender = newSender;
 };
 
+/** Message au format Firebase. */
+export const toFirebaseMessage = ({ fids, title, body, tag, ttlSeconds, data }: PushMessage): FidMulticastMessage => ({
+    fids,
+    notification: { title, body },
+    data,
+    android: {
+        priority: 'high',
+        ttl: ttlSeconds * 1000,
+        notification: { channelId: ANDROID_CHANNEL_ID, tag },
+    },
+    webpush: {
+        headers: { TTL: String(ttlSeconds) },
+        // renotify : sans lui, remplacer une notification de même tag est muet.
+        notification: { icon: '/icons/Icon-192.png', tag, renotify: true },
+    },
+});
+
 const createFirebaseSender = (serviceAccountPath: string): PushSender => {
     const serviceAccount = JSON.parse(readFileSync(serviceAccountPath, 'utf8'));
     const messaging = getMessaging(initializeApp({ credential: cert(serviceAccount) }));
 
-    return async ({ fids, title, body, tag, ttlSeconds, data }) => {
-        const { responses } = await messaging.sendEachForMulticast({
-            fids,
-            notification: { title, body },
-            data,
-            android: {
-                priority: 'high',
-                ttl: ttlSeconds * 1000,
-                notification: { channelId: ANDROID_CHANNEL_ID, tag },
-            },
-            webpush: {
-                headers: { TTL: String(ttlSeconds) },
-                notification: { icon: '/icons/Icon-192.png', tag },
-            },
-        });
+    return async (message) => {
+        const { responses } = await messaging.sendEachForMulticast(toFirebaseMessage(message));
         const unregistered: string[] = [];
         responses.forEach(({ error }, i) => {
             if (!error) return;
-            if (error.code === UNREGISTERED_CODE) unregistered.push(fids[i]);
+            if (error.code === UNREGISTERED_CODE) unregistered.push(message.fids[i]);
             else logger.error(`Push refusé par Firebase : ${error.code} ${error.message}`);
         });
         return unregistered;
