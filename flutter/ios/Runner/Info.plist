@@ -45,6 +45,8 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>L'application utilise ta position pour te montrer les restaurants universitaires proches.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>L'application a besoin du micro pour enregistrer des messages vocaux.</string>
 </dict>

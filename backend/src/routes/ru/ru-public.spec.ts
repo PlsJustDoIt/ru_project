@@ -39,6 +39,13 @@ describe('RU public endpoints', () => {
         expect(res.body.restaurants[0].name).toBe('RU Test');
     });
 
+    it('GET /api/ru/restaurants expose les coordonnées seulement si elles existent', async () => {
+        await Restaurant.create({ restaurantId: 'r143', name: 'Z', address: 'a', description: 'd', lat: 47.2, lon: 6 });
+        const { restaurants } = (await request(app).get('/api/ru/restaurants')).body;
+        expect(restaurants[0]).not.toHaveProperty('lat');
+        expect(restaurants[1]).toMatchObject({ restaurantId: 'r143', lat: 47.2, lon: 6 });
+    });
+
     it('GET /api/ru/:id/sectors sans token -> route publique (pas 401/403)', async () => {
         // La route atteint le contrôleur sans token : preuve que `auth` est retiré.
         // Un resto sans secteur est valide : 200 + liste vide.

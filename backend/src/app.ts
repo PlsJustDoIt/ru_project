@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import { join } from 'path';
 import { isProduction, rootDir } from './config.js';
 import logger from './utils/logger.js';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import routes from './routes/routes.js';
 
 const app = express();
@@ -39,10 +39,12 @@ app.use(express.json());
 app.use(cors(corsOptions));
 app.use(compression());
 
-// Rate limiting global
+// Rate limiting. Sur le wifi du campus, beaucoup d'étudiants partagent la même
+// IP publique : les plafonds par IP doivent absorber plusieurs dizaines
+// d'utilisateurs simultanés.
 const limiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
-    limit: 50, // Limit each IP to 50 requests per windows
+    limit: 600, // par IP
     standardHeaders: 'draft-7', // draft-6: `RateLimit-*` headers; draft-7: combined `RateLimit` header
     legacyHeaders: false, // Disable the `X-RateLimit-*` headers.
     handler: (req, res) => {
@@ -51,20 +53,28 @@ const limiter = rateLimit({
     },
 });
 
-// Limiteur strict anti-brute-force pour les routes sensibles d'authentification.
-const authLimiter = rateLimit({
+const createAuthLimiter = (options: { limit: number; perAccount?: boolean; onlyFailures?: boolean }) => rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    limit: 10, // 10 tentatives par IP par fenêtre
+    limit: options.limit,
+    skipSuccessfulRequests: options.onlyFailures ?? false,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    keyGenerator: (req) => {
+        const ip = ipKeyGenerator(req.ip ?? '');
+        return options.perAccount ? `${ip}|${String(req.body?.username ?? '').toLowerCase()}` : ip;
+    },
     handler: (req, res) => {
         logger.error(`Too many auth attempts from ${req.ip}`);
         return res.status(429).json({ error: 'Too many attempts, please try again later.' });
     },
 });
 
-app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
+// Anti-brute-force : seuls les échecs comptent, 10 par compte visé, avec un
+// plafond par IP contre l'essai d'un même mot de passe sur beaucoup de comptes.
+app.use('/api/auth/login',
+    createAuthLimiter({ limit: 100, onlyFailures: true }),
+    createAuthLimiter({ limit: 10, onlyFailures: true, perAccount: true }));
+app.use('/api/auth/register', createAuthLimiter({ limit: 50 }));
 
 app.use(limiter);
 

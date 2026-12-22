@@ -6,7 +6,7 @@ import 'package:ru_project/providers/user_provider.dart';
 import 'package:ru_project/services/menu_home_widget.dart';
 import 'package:ru_project/services/restaurant_service.dart';
 import 'package:ru_project/services/user_service.dart';
-import 'package:ru_project/widgets/restaurant_selector_list.dart';
+import 'package:ru_project/widgets/welcome/restaurant_picker.dart';
 
 class SettingsWidget extends StatefulWidget {
   const SettingsWidget({super.key});
@@ -45,10 +45,6 @@ class _SettingsWidgetState extends State<SettingsWidget> {
       if (!mounted) return;
       setState(() {
         _restaurants = restaurants;
-        // Si l'utilisateur n'a pas de resto, défaut = premier RU avec menu.
-        if (_selectedRestaurantId == null && restaurants.isNotEmpty) {
-          _selectedRestaurantId = restaurants.first.restaurantId;
-        }
         _loadingRestaurants = false;
       });
     } catch (e) {
@@ -97,20 +93,17 @@ class _SettingsWidgetState extends State<SettingsWidget> {
     return _selectedRestaurantId ?? 'Aucun restaurant sélectionné';
   }
 
-  /// Ouvre la liste recherchable plein écran ; le choix est renvoyé via pop.
+  /// Ouvre la carte de choix ; le restaurant retenu est renvoyé via pop.
   Future<void> _openSelector() async {
     final picked = await Navigator.push<RestaurantPartial>(
       context,
       MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Choisir un restaurant')),
-          body: SafeArea(
-            child: RestaurantSelectorList(
-              restaurants: _restaurants,
-              selectedId: _selectedRestaurantId,
-              onSelect: (r) => Navigator.pop(context, r),
-            ),
-          ),
+        builder: (_) => RestaurantPicker(
+          title: 'Choisir un restaurant',
+          confirmLabel: 'Choisir ce RU',
+          initialRestaurantId: _selectedRestaurantId,
+          onSelected: (pickerContext, restaurant) async =>
+              Navigator.pop(pickerContext, restaurant),
         ),
       ),
     );

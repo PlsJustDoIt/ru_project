@@ -69,6 +69,10 @@ dependencies:
     sdk: flutter
   home_widget: ^0.7.0+1
   record: ^6.2.1
+  flutter_map: ^8.3.2
+  flutter_map_marker_cluster: ^8.4.4
+  latlong2: ^0.10.1
+  geolocator: ^14.0.2
 
 dev_dependencies:
   flutter_test:

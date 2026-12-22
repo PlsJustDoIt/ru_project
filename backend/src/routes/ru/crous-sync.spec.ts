@@ -11,7 +11,7 @@ const mockedAxios = jest.requireMock('axios') as any;
 
 const restoXml = `<?xml version="1.0" encoding="UTF-8"?>
 <root>
-<resto id="r135" title="RU Lumière &amp; Tests" opening="010" closing="0" short_desc="Le RU de test" zone="Besançon" type="Restaurant">
+<resto id="r135" title="RU Lumière &amp; Tests" opening="010" closing="0" short_desc="Le RU de test" lat="47.2488353" lon="5.9872692" zone="Besançon" type="Restaurant">
 <contact><![CDATA[<h2>RU Lumière</h2><p>42 avenue de l'Observatoire, 25000 Besançon<br/><b>Téléphone</b> : 03 81 00 00 00</p>]]></contact>
 </resto>
 <resto id="r999" title="Cafétéria Test" type="Cafétéria" zone="Belfort">
@@ -53,6 +53,21 @@ describe('syncRestaurantsFromCrous', () => {
         expect(cafet?.address).toBe('1 rue de la Cafét, 90000 Belfort');
     });
 
+    it('lit les coordonnées, et ignore celles qui sont absentes ou invalides', async () => {
+        const withCoords = (attrs: string) => restoXml.replace('lat="47.2488353" lon="5.9872692"', attrs);
+        const firstResto = async (data: string) => {
+            mockedAxios.get.mockResolvedValueOnce({ status: 200, data });
+            return (await fetchRestaurantsFromExternalAPI())[0];
+        };
+        expect(await firstResto(restoXml)).toMatchObject({ lat: 47.2488353, lon: 5.9872692 });
+        const invalid = ['', 'lat="47.2"', 'lat="" lon=""', 'lat="abc" lon="5.9"', 'lat="147" lon="5.9"', 'lat="47" lon="200"', 'lat="0" lon="0"'];
+        for (const attrs of invalid) {
+            const resto = await firstResto(withCoords(attrs));
+            expect(resto).not.toHaveProperty('lat');
+            expect(resto).not.toHaveProperty('lon');
+        }
+    });
+
     it('upsert : crée les restos manquants sans toucher aux secteurs', async () => {
         mockedAxios.get.mockResolvedValueOnce({ status: 200, data: restoXml });
         await syncRestaurantsFromCrous(true);
@@ -70,6 +85,15 @@ describe('syncRestaurantsFromCrous', () => {
         expect(result.skipped).toBe(true);
         expect(result.synced).toBe(0);
         expect(mockedAxios.get.mock.calls.length).toBe(callsBefore);
+    });
+
+    it('catalogue récent mais sans aucune coordonnée -> resynchronisé', async () => {
+        await Restaurant.updateMany({}, { $unset: { lat: 1, lon: 1 } });
+        mockedAxios.get.mockResolvedValueOnce({ status: 200, data: restoXml });
+        expect((await syncRestaurantsFromCrous()).skipped).toBe(false);
+        expect((await Restaurant.findOne({ restaurantId: 'r135' }))?.lat).toBe(47.2488353);
+        // r999 n'a pas de position dans le flux : ça ne doit pas relancer un sync.
+        expect((await syncRestaurantsFromCrous()).skipped).toBe(true);
     });
 
     it('force=true court-circuite le contrôle de fraîcheur', async () => {
