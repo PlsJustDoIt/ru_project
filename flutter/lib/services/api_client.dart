@@ -5,7 +5,10 @@ import 'package:ru_project/services/secure_storage.dart';
 
 /// Routes d'auth pour lesquelles un 401/403 ne doit PAS déclencher de refresh :
 /// identifiants invalides (login/register) ou refresh lui-même en échec.
-const _noRefreshPaths = ['/auth/login', '/auth/register', '/auth/token', '/auth/logout'];
+/// `/auth/logout` n'en fait PAS partie : la route exige un access token valide,
+/// sans refresh une déconnexion après 1 h d'inactivité ne révoquerait pas le
+/// refresh token côté serveur.
+const _noRefreshPaths = ['/auth/login', '/auth/register', '/auth/token'];
 
 class ApiClient {
   late final Dio _dio;
