@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +16,8 @@ import 'package:ru_project/services/menu_home_widget.dart';
 import 'package:ru_project/services/friend_service.dart';
 import 'package:ru_project/services/ginko_service.dart';
 import 'package:ru_project/services/logger.dart';
+import 'package:ru_project/services/push/push_gateway.dart';
+import 'package:ru_project/services/push/push_service.dart';
 import 'package:ru_project/services/restaurant_service.dart';
 import 'package:ru_project/services/secure_storage.dart';
 import 'package:ru_project/services/session_manager.dart';
@@ -68,6 +72,9 @@ void main() async {
 
   final restaurantProvider = RestaurantProvider(restaurantService);
 
+  final pushService =
+      PushService(dio: apiClient.dio, gateway: const NoPushGateway());
+
   final sessionManager = SessionManager(
     authService: authService,
     secureStorage: secureStorage,
@@ -76,6 +83,7 @@ void main() async {
     notificationProvider: notificationProvider,
     friendService: friendService,
     restaurantProvider: restaurantProvider,
+    pushService: pushService,
   );
 
   // Refresh token refusé par le serveur : on ferme la session proprement
@@ -102,6 +110,10 @@ void main() async {
     await chatConnection.connect();
   }
 
+  // Notifications push : non attendu, Firebase ne doit pas retarder l'appli.
+  unawaited(pushService.init(hasSession: userProvider.isConnected));
+  if (userProvider.isConnected) unawaited(pushService.openSession());
+
   // Widget Android « Menu du RU » : suit le RU sélectionné (non bloquant)
   MenuHomeWidget.attach(restaurantProvider, restaurantService);
 
@@ -117,6 +129,7 @@ void main() async {
         ChangeNotifierProvider<ChatConnection>.value(value: chatConnection),
         ChangeNotifierProvider<NotificationProvider>.value(
             value: notificationProvider),
+        ChangeNotifierProvider<PushService>.value(value: pushService),
         Provider<GinkoService>.value(value: ginkoService),
         Provider<FeedbackService>.value(value: feedbackService),
         Provider<SecureStorage>.value(value: secureStorage),
