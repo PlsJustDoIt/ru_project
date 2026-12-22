@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart' show TileProvider;
 import 'package:latlong2/latlong.dart';
+import 'package:ru_project/models/color.dart';
 import 'package:ru_project/models/restaurant.dart';
 import 'package:ru_project/services/location_service.dart';
 import 'package:ru_project/widgets/restaurant_selector/restaurant_card.dart';
@@ -116,7 +117,7 @@ class _RestaurantSelectorState extends State<RestaurantSelector> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
-              hintText: 'Rechercher (nom, ville...)',
+              hintText: 'Cherche ton RU (nom, ville...)',
               isDense: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -132,6 +133,12 @@ class _RestaurantSelectorState extends State<RestaurantSelector> {
               width: double.infinity,
               child: SegmentedButton<bool>(
                 showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor:
+                      AppColors.accent.withValues(alpha: 0.12),
+                  selectedForegroundColor: AppColors.accent,
+                  side: const BorderSide(color: AppColors.border),
+                ),
                 segments: const [
                   ButtonSegment(value: false, label: Text('Carte')),
                   ButtonSegment(value: true, label: Text('Liste')),
@@ -223,7 +230,6 @@ class _RestaurantSelectorState extends State<RestaurantSelector> {
         final r = results[index];
         final selected = r == _selected;
         final distance = _distanceTo(r);
-        final address = r.address ?? '';
         return ListTile(
           key: ValueKey('row-${r.restaurantId}'),
           leading: Icon(restaurantTypeIcon(r.type),
@@ -232,8 +238,7 @@ class _RestaurantSelectorState extends State<RestaurantSelector> {
               style: TextStyle(
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
           subtitle: Text(
-            [if (r.city != null) r.city!, if (address.isNotEmpty) address]
-                .join(' · '),
+            r.location,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

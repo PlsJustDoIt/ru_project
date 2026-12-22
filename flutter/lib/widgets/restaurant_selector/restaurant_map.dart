@@ -35,6 +35,9 @@ class _RestaurantMapState extends State<RestaurantMap>
     with SingleTickerProviderStateMixin {
   static const _streetZoom = 16.0;
 
+  /// Plus large que [_streetZoom] : la position de l'utilisateur est approximative.
+  static const _districtZoom = 14.0;
+
   /// Place laissée à la fiche en bas de la carte.
   static const _cardHeight = 180.0;
 
@@ -82,7 +85,8 @@ class _RestaurantMapState extends State<RestaurantMap>
     } else if (widget.userPosition != null &&
         widget.userPosition != old.userPosition) {
       final nearest = _nearestTo(widget.userPosition!);
-      _fit([widget.userPosition!, if (nearest != null) nearest]);
+      _fit([widget.userPosition!, if (nearest != null) nearest],
+          maxZoom: _districtZoom);
     }
   }
 
@@ -124,16 +128,17 @@ class _RestaurantMapState extends State<RestaurantMap>
               const Offset(0, _cardHeight / 2),
           zoom);
 
-  void _fit(List<LatLng> positions) {
+  void _fit(List<LatLng> positions, {double maxZoom = _streetZoom}) {
     if (positions.isEmpty) return;
-    final target = _fitAll(positions).fit(_controller.camera);
+    final target = _fitAll(positions, maxZoom: maxZoom).fit(_controller.camera);
     _moveTo(target.center, target.zoom);
   }
 
-  CameraFit _fitAll(List<LatLng> positions) => CameraFit.coordinates(
+  CameraFit _fitAll(List<LatLng> positions, {double maxZoom = _streetZoom}) =>
+      CameraFit.coordinates(
         coordinates: positions,
         padding: const EdgeInsets.all(48),
-        maxZoom: _streetZoom,
+        maxZoom: maxZoom,
       );
 
   void _moveTo(LatLng center, double zoom) {
@@ -258,7 +263,7 @@ class _Pin extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: restaurant.shortName,
+      label: '${restaurant.shortName}, ${restaurant.city ?? ''}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

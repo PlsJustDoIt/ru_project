@@ -33,6 +33,12 @@ void main() {
     expect(_resto('RU Lumière').shortName, 'RU Lumière');
   });
 
+  test('la ville accompagne toujours l\'adresse', () {
+    expect(_resto('Pontarlier • C.H.', address: '2 faubourg').location,
+        'Pontarlier · 2 faubourg');
+    expect(_resto('Beaune • Hospices', address: '').location, 'Beaune');
+  });
+
   test('position : nombres entiers acceptés, position partielle ignorée', () {
     RestaurantPartial parse(Map<String, dynamic> position) =>
         RestaurantPartial.fromJson(

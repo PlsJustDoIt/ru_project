@@ -191,7 +191,7 @@ void main() {
     expect(top('r115'), lessThan(top('r135')));
     expect(top('r135'), lessThan(top('r143')));
     expect(top('r143'), lessThan(top('r9'))); // sans position : à la fin
-    expect(find.text('moins de 1 km'), findsOneWidget);
+    expect(find.text('< 1 km'), findsOneWidget);
   });
 
   testWidgets('localisation refusée : message, et le choix reste possible',

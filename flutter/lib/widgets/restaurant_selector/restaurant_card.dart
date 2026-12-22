@@ -12,7 +12,7 @@ IconData restaurantTypeIcon(String? type) => switch (type) {
 
 /// Distance volontairement arrondie : la position demandée est approximative.
 String formatDistance(double meters) =>
-    meters < 1000 ? 'moins de 1 km' : 'environ ${(meters / 1000).round()} km';
+    meters < 1000 ? '< 1 km' : '~${(meters / 1000).round()} km';
 
 /// Fiche du restaurant sélectionné, avec le bouton qui valide le choix.
 class RestaurantCard extends StatelessWidget {
@@ -36,7 +36,6 @@ class RestaurantCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final address = restaurant.address ?? '';
     final details = [
       if (restaurant.type != null) restaurant.type!,
       if (distance != null) formatDistance(distance!),
@@ -55,9 +54,9 @@ class RestaurantCard extends StatelessWidget {
                 style: textTheme.titleMedium,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis),
-            Text(address.isNotEmpty ? address : restaurant.city ?? '',
+            Text(restaurant.location,
                 style: textTheme.bodySmall,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis),
             Text.rich(
               TextSpan(children: [

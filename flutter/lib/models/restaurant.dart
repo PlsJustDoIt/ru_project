@@ -90,6 +90,12 @@ class RestaurantPartial extends RestaurantBase {
     return separator < 0 ? zone : _title.substring(0, separator);
   }
 
+  /// Ville et adresse. La ville est toujours utile : certains noms courts ne
+  /// disent rien seuls (« C.H. »).
+  String get location => [city, address]
+      .where((part) => part != null && part.isNotEmpty)
+      .join(' · ');
+
   bool get oneEuroMeal => name.contains('[1 €]');
 
   /// Recherche par nom, ville ou adresse, sans accents ni casse.
