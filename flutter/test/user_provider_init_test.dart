@@ -133,4 +133,17 @@ void main() {
     expect(provider.friends.length, 1);
     expect(restaurantProvider.loadCalls, 1);
   });
+
+  test('serveur en panne au lancement : la session enregistrée est reconnue',
+      () async {
+    final storage = _FakeSecureStorage()..accessToken = 'token';
+    final provider = UserProvider(secureStorage: storage);
+    await provider.init(
+        _FakeUserService(), _FakeFriendService(), _FakeRestaurantProvider());
+    expect(provider.isConnected, isFalse);
+    expect(await provider.hasStoredSession(), isTrue);
+
+    storage.accessToken = null;
+    expect(await provider.hasStoredSession(), isFalse);
+  });
 }

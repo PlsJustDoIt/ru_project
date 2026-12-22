@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ru_project/services/push/firebase_push_gateway.dart';
 import 'package:ru_project/services/push/push_gateway.dart';
 import 'package:ru_project/services/push/push_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +24,9 @@ class FakePushGateway implements PushGateway {
   PushStatus current;
   PushStatus answer;
   bool available;
+
+  /// Scripts Firebase bloqués par le navigateur : ni succès ni erreur.
+  bool initHangs = false;
   String fid = 'fid-1';
 
   /// Appels reçus, dans l'ordre.
@@ -34,7 +38,11 @@ class FakePushGateway implements PushGateway {
   final tapController = StreamController<Map<String, dynamic>>.broadcast();
 
   @override
-  Future<bool> init() async => available;
+  Future<bool> init() async {
+    if (initHangs) return Completer<bool>().future;
+    return available;
+  }
+
   @override
   Future<PushStatus> status() async => current;
   @override
@@ -52,6 +60,7 @@ class FakePushGateway implements PushGateway {
   @override
   Future<void> unregister() async {
     calls.add('unregister');
+    if (!available) throw StateError('Firebase indisponible');
     await onUnregister?.call();
   }
 
@@ -365,6 +374,75 @@ void main() {
     final (again, _) = makeService(gateway, server);
     await again.init(hasSession: false);
     expect(gateway.calls, hasLength(3));
+  });
+
+  test('Firebase indisponible à la déconnexion : le serveur est prévenu, '
+      'la désinscription retentée', () async {
+    final gateway = FakePushGateway(current: PushStatus.granted);
+    final (service, server) = makeService(gateway);
+    await service.init(hasSession: true);
+    await service.openSession();
+    expect(server.devices.keys, ['fid-1']);
+
+    // Relance avec Firebase bloqué (bloqueur de pub, réseau filtré).
+    gateway
+      ..available = false
+      ..calls.clear();
+    final (blocked, _) = makeService(gateway, server);
+    await blocked.init(hasSession: true);
+    await blocked.openSession();
+    await blocked.closeSession(tellServer: true);
+    expect(server.methods, ['PUT', 'DELETE']);
+    expect(server.devices, isEmpty);
+
+    // Firebase revenu : l'appareil est enfin désinscrit.
+    gateway
+      ..available = true
+      ..calls.clear();
+    final (relaunched, _) = makeService(gateway, server);
+    await relaunched.init(hasSession: false);
+    expect(gateway.calls, ['unregister']);
+  });
+
+  test('Firebase muet : le serveur est prévenu avant la fin de session', () {
+    fakeAsync((async) {
+      final gateway = FakePushGateway(current: PushStatus.granted);
+      final (service, server) = makeService(gateway);
+      service.init(hasSession: true);
+      service.openSession();
+      async.elapse(const Duration(seconds: 1));
+      expect(server.devices.keys, ['fid-1']);
+
+      gateway.initHangs = true;
+      final (blocked, _) = makeService(gateway, server);
+      blocked.init(hasSession: true);
+      blocked.openSession();
+      async.elapse(const Duration(seconds: 1));
+      var done = false;
+      blocked.closeSession(tellServer: true).then((_) => done = true);
+      async.elapse(const Duration(seconds: 3));
+      expect(done, isTrue);
+      expect(server.methods, ['PUT', 'DELETE']);
+      expect(server.devices, isEmpty);
+    });
+  });
+
+  test('Firebase muet : la file se libère au bout de 15 s', () {
+    fakeAsync((async) {
+      final gateway = FakePushGateway()..initHangs = true;
+      final (service, _) = makeService(gateway);
+      service.init(hasSession: true);
+      var opened = false;
+      service.openSession().then((_) => opened = true);
+      async.elapse(const Duration(seconds: 15));
+      expect(opened, isTrue);
+      expect(service.status, PushStatus.unsupported);
+    });
+  });
+
+  test('passerelle Firebase non prête : unregister() échoue au lieu de se taire',
+      () async {
+    await expectLater(FirebasePushGateway().unregister(), throwsStateError);
   });
 
   test('réseau muet : closeSession rend la main en 3 s au plus', () {

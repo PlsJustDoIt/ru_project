@@ -111,7 +111,9 @@ void main() async {
   }
 
   // Notifications push : non attendu, Firebase ne doit pas retarder l'appli.
-  unawaited(pushService.init(hasSession: userProvider.isConnected));
+  // Un serveur en panne au lancement ne doit pas désinscrire l'appareil.
+  unawaited(
+      pushService.init(hasSession: await userProvider.hasStoredSession()));
   if (userProvider.isConnected) unawaited(pushService.openSession());
 
   // Widget Android « Menu du RU » : suit le RU sélectionné (non bloquant)

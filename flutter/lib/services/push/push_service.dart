@@ -41,9 +41,19 @@ class PushService extends ChangeNotifier {
 
   static const _askedKey = 'push_asked';
   static const _registeredKey = 'push_registered';
+
+  /// Dernier identifiant envoyé au serveur : permet de le lui retirer même si
+  /// Firebase est injoignable au moment de la déconnexion.
+  static const _sentFidKey = 'push_fid';
   static const _promptDismissedKey = 'push_prompt_dismissed';
   static const _path = '/users/devices';
   static const _closeTimeout = Duration(seconds: 3);
+
+  /// Attente d'une inscription en cours avant de prévenir le serveur.
+  static const _pendingTimeout = Duration(seconds: 1);
+
+  /// Scripts Firebase bloqués par le navigateur : ni succès, ni erreur.
+  static const _initTimeout = Duration(seconds: 15);
 
   final Dio _dio;
   final PushGateway _gateway;
@@ -81,7 +91,8 @@ class PushService extends ChangeNotifier {
   Future<void> init({required bool hasSession}) => _enqueue(() async {
         final prefs = await SharedPreferences.getInstance();
         _promptDismissed = prefs.getBool(_promptDismissedKey) ?? false;
-        _available = await _gateway.init();
+        _available =
+            await _gateway.init().timeout(_initTimeout, onTimeout: () => false);
         if (!_available) return;
         _status = await _readStatus();
         _gateway.taps.listen(_onTap);
@@ -109,7 +120,6 @@ class PushService extends ChangeNotifier {
   /// Fermeture de session. Rend la main en 3 s au plus : la désinscription
   /// continue alors en arrière-plan, ou sera retentée au prochain lancement.
   Future<void> closeSession({required bool tellServer}) async {
-    final fid = _fid;
     _session = null;
     _fid = null;
     _pendingTap = null;
@@ -117,20 +127,27 @@ class PushService extends ChangeNotifier {
     _friendsEnabled = true;
     notifyListeners();
 
-    var timedOut = false;
+    final telling = tellServer ? _removeFromServer(_queue) : Future.value();
     final closing = _enqueue(() async {
-      // Trop tard : les jetons ont été effacés, le serveur refuserait.
-      if (tellServer && fid != null && !timedOut) {
-        try {
-          await _dio
-              .delete(_path, data: {'fid': fid}).timeout(_closeTimeout);
-        } catch (e) {
-          logger.w('PushService: appareil non retiré du serveur: $e');
-        }
-      }
+      await telling;
       await _unregister();
     });
-    await closing.timeout(_closeTimeout, onTimeout: () => timedOut = true);
+    await closing.timeout(_closeTimeout, onTimeout: () {});
+  }
+
+  /// Hors de la file, que Firebase peut bloquer : la requête doit partir avant
+  /// que l'appelant efface les jetons.
+  Future<void> _removeFromServer(Future<void> pending) async {
+    await pending.timeout(_pendingTimeout, onTimeout: () {});
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final fid = prefs.getString(_sentFidKey);
+      if (fid == null) return;
+      await _dio.delete(_path, data: {'fid': fid}).timeout(_closeTimeout);
+      await prefs.remove(_sentFidKey);
+    } catch (e) {
+      logger.w('PushService: appareil non retiré du serveur: $e');
+    }
   }
 
   /// Depuis un clic : demande l'autorisation puis inscrit l'appareil.
@@ -237,6 +254,8 @@ class PushService extends ChangeNotifier {
     final fid = await _gateway.register();
     if (!identical(session, _session)) return;
     _fid = fid;
+    await prefs.setString(_sentFidKey, fid);
+    if (!identical(session, _session)) return;
     final Map<String, dynamic> response;
     try {
       response = await _put(fid);
@@ -256,6 +275,7 @@ class PushService extends ChangeNotifier {
     if (!(prefs.getBool(_registeredKey) ?? false)) return;
     await _gateway.unregister();
     await prefs.setBool(_registeredKey, false);
+    await prefs.remove(_sentFidKey);
   }
 
   Future<Map<String, dynamic>> _put(String fid,
@@ -271,8 +291,12 @@ class PushService extends ChangeNotifier {
 
   Future<void> _onNewFid(String fid) async {
     if (_fid == null || _fid == fid) return;
+    final session = _session;
     _fid = fid;
     try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_sentFidKey, fid);
+      if (!identical(session, _session)) return;
       await _put(fid, messages: _messagesEnabled, friends: _friendsEnabled);
     } catch (e) {
       logger.e('PushService: nouvel identifiant non enregistré: $e');

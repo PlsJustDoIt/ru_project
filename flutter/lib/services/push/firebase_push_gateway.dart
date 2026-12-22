@@ -79,7 +79,12 @@ class FirebasePushGateway implements PushGateway {
   }
 
   @override
-  Future<void> unregister() async => _messaging?.unregister();
+  Future<void> unregister() async {
+    final messaging = _messaging;
+    // Se taire ferait croire l'appareil désinscrit : il ne serait plus retenté.
+    if (messaging == null) throw StateError('Firebase indisponible');
+    await messaging.unregister();
+  }
 
   @override
   Stream<String> get fids => _fids.stream;

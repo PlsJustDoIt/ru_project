@@ -12,6 +12,29 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(openApp(message.data || {}));
 });
 
+// Safari (et tout navigateur iOS) retire l'abonnement après quelques push sans
+// notification. Or Firebase n'affiche rien quand l'appli est à l'écran.
+const isSafari = /AppleWebKit/.test(self.navigator.userAgent)
+  && !/Chrome/.test(self.navigator.userAgent);
+if (isSafari) {
+  self.addEventListener('push', (event) => {
+    if (event.data) event.waitUntil(showBriefly(event.data.json()));
+  });
+}
+
+/** Appli à l'écran : montre la notification sans bruit et la referme. */
+async function showBriefly(payload) {
+  if (!payload.notification) return;
+  const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (!tabs.some((t) => t.visibilityState === 'visible')) return;
+  const { title, ...options } = payload.notification;
+  await self.registration.showNotification(title, {
+    ...options, silent: true, renotify: false, data: { FCM_MSG: payload },
+  });
+  const shown = await self.registration.getNotifications({ tag: options.tag });
+  shown.forEach((notification) => notification.close());
+}
+
 /** Ramène l'onglet existant et lui transmet le clic, sinon ouvre l'appli. */
 async function openApp(data) {
   const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

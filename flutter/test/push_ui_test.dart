@@ -167,6 +167,17 @@ void main() {
       expect(find.text('CHAT ami-bob'), findsOneWidget);
     });
 
+    testWidgets('demande d\'ami, onglet Amis déjà affiché : page rechargée',
+        (tester) async {
+      final app = Harness();
+      await app.start(tester);
+      await tester.tap(find.text(kFriendsTabLabel));
+      await tester.pumpAndSettle();
+      final before = tester.element(find.text('PAGE Amis'));
+      await app.tap(tester, {'type': 'friend_request'});
+      expect(tester.element(find.text('PAGE Amis')), isNot(same(before)));
+    });
+
     testWidgets('le bandeau in-app disparaît à l\'ouverture', (tester) async {
       final app = Harness();
       await app.start(tester);

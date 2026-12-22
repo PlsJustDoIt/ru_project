@@ -48,6 +48,9 @@ class _MainScaffoldState extends State<MainScaffold> {
   PushService? _push;
   bool _guestBannerDismissed = false;
 
+  /// Change pour recréer la page affichée, donc recharger ses données.
+  int _pageVersion = 0;
+
   List<MainDestination> get _destinations =>
       widget.destinations ?? kMainDestinations;
 
@@ -84,7 +87,11 @@ class _MainScaffoldState extends State<MainScaffold> {
     ScaffoldMessenger.of(context).clearSnackBars();
     final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
     _selectTab(tap.isMessage ? kMessagesTabLabel : kFriendsTabLabel);
-    if (!tap.isMessage) return;
+    if (!tap.isMessage) {
+      // L'onglet Amis est peut-être déjà affiché, avec des données périmées.
+      setState(() => _pageVersion++);
+      return;
+    }
 
     final friend = await _findFriend(userProvider, tap.senderId!);
     // Notification d'un autre compte, ou ami retiré : on reste sur Messages.
@@ -294,7 +301,12 @@ class _MainScaffoldState extends State<MainScaffold> {
         children: [
           if (isGuest && !_guestBannerDismissed) _guestBanner(),
           if (!isGuest) const PushPrompt(),
-          Expanded(child: current.builder(context)),
+          Expanded(
+            child: KeyedSubtree(
+              key: ValueKey(_pageVersion),
+              child: current.builder(context),
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
