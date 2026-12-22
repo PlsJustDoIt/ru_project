@@ -10,12 +10,20 @@ import routes from './routes/routes.js';
 
 const app = express();
 
-// Derrière nginx (même machine) : faire confiance à X-Forwarded-For uniquement
-// quand la requête arrive du loopback. Sans ça, req.ip vaut 127.0.0.1 pour tout
-// le monde et les rate limiters partagent un seul compteur global (10 échecs de
-// login bloquent tous les utilisateurs). 'loopback' empêche un client qui
-// atteindrait le port directement de falsifier son IP via l'en-tête.
-app.set('trust proxy', 'loopback');
+// Derrière nginx (même machine) : sans `trust proxy`, req.ip vaut 127.0.0.1
+// pour tout le monde et les rate limiters partagent un seul compteur (10 échecs
+// de login bloqueraient tous les utilisateurs). 'loopback' : X-Forwarded-For
+// n'est cru que si la requête vient du nginx local, donc un client qui
+// atteindrait le port directement ne peut pas falsifier son IP.
+// Surcharge possible via TRUST_PROXY.
+const parseTrustProxy = (value: string | undefined): boolean | number | string => {
+    if (value === undefined || value === '') return 'loopback';
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    const asNumber = Number(value);
+    return Number.isInteger(asNumber) ? asNumber : value;
+};
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
 // CORS : en production, restreindre aux origines explicitement autorisées
 // (CORS_ORIGINS, séparées par des virgules). L'app mobile n'envoie pas d'en-tête
@@ -69,4 +77,4 @@ const setupRoutes = (app: Express) => {
 };
 
 export default app;
-export { setupRoutes };
+export { setupRoutes, parseTrustProxy };
