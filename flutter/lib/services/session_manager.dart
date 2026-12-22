@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ru_project/models/user.dart';
 import 'package:ru_project/providers/notification_provider.dart';
 import 'package:ru_project/providers/restaurant_provider.dart';
@@ -6,6 +8,7 @@ import 'package:ru_project/services/auth_service.dart';
 import 'package:ru_project/services/chat_connection.dart';
 import 'package:ru_project/services/friend_service.dart';
 import 'package:ru_project/services/logger.dart';
+import 'package:ru_project/services/push/push_service.dart';
 import 'package:ru_project/services/secure_storage.dart';
 
 /// Point unique pour fermer une session : avant, chaque écran (Plus, Profil,
@@ -21,6 +24,7 @@ class SessionManager {
     required this.notificationProvider,
     required this.friendService,
     required this.restaurantProvider,
+    required this.pushService,
   });
 
   final AuthService authService;
@@ -30,6 +34,7 @@ class SessionManager {
   final NotificationProvider notificationProvider;
   final FriendService friendService;
   final RestaurantProvider restaurantProvider;
+  final PushService pushService;
 
   bool _closing = false;
 
@@ -51,11 +56,15 @@ class SessionManager {
       logger.e('SessionManager: chargement des amis échoué: $e');
     }
     await chatConnection.connect();
+    // Non attendu : la demande d'autorisation ne doit pas bloquer l'entrée.
+    unawaited(pushService.openSession());
   }
 
   /// Déconnexion volontaire : révoque le refresh token côté serveur (best
   /// effort) puis nettoie tout l'état local.
   Future<void> logout() async {
+    // Avant la révocation : retirer l'appareil demande une session valide.
+    await pushService.closeSession(tellServer: true);
     await authService.logout();
     await clearLocalSession();
   }
@@ -72,6 +81,7 @@ class SessionManager {
     } catch (e) {
       logger.e('SessionManager: nettoyage du stockage échoué: $e');
     }
+    unawaited(pushService.closeSession(tellServer: false));
     chatConnection.disconnect();
     notificationProvider.reset();
     userProvider.clearUserData();

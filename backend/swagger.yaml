@@ -1385,6 +1385,111 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/errorResponse"
+  /users/devices:
+    put:
+      tags: [users]
+      summary: "Enregistrer un appareil"
+      description: "Enregistre l'appareil pour les notifications push, ou met à jour ses préférences. Un appareil appartient au dernier compte qui l'a enregistré."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fid:
+                  type: string
+                  maxLength: 256
+                  description: Identifiant d'installation Firebase
+                platform:
+                  type: string
+                  enum: [android, web]
+                messages:
+                  type: boolean
+                  description: Recevoir les messages privés (inchangé si absent)
+                friends:
+                  type: boolean
+                  description: Recevoir les demandes d'ami (inchangé si absent)
+              required:
+                - fid
+                - platform
+      responses:
+        "200":
+          description: Préférences de l'appareil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: boolean
+                  friends:
+                    type: boolean
+        "400":
+          description: Erreur de validation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/errorResponse"
+        "401":
+          description: Erreur d'authentification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/errorResponse"
+        "500":
+          description: Erreur interne du serveur
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/errorResponse"
+    delete:
+      tags: [users]
+      summary: "Retirer un appareil"
+      description: "L'appareil ne reçoit plus de notifications push pour le compte connecté"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fid:
+                  type: string
+              required:
+                - fid
+      responses:
+        "200":
+          description: Appareil retiré
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        "400":
+          description: Erreur de validation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/errorResponse"
+        "401":
+          description: Erreur d'authentification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/errorResponse"
+        "500":
+          description: Erreur interne du serveur
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/errorResponse"
   ## socket
   /socket/send:
     post:

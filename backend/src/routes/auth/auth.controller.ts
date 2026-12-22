@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import User from '../../models/user.js';
+import { removeUserDevices } from '../user/device.service.js';
 import logger from '../../utils/logger.js';
 import { InvalidCredentialsError, validateCredentials, validateLoginFields, generateTokens, authenticate, generateAccessToken } from './auth.service.js';
 import { findRestaurantByAnyId } from '../ru/ru.service.js';
@@ -158,6 +159,7 @@ const deleteUser = async (req: Request, res: Response) => {
             await unlink(join(avatarPath, user.avatarUrl));
         }
         await user.deleteOne();
+        await removeUserDevices(user._id.toString());
         await RefreshToken.findOneAndDelete({ token: refreshToken });
         return res.json({ message: 'User deleted' });
     } catch (err: unknown) {

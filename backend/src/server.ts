@@ -11,6 +11,7 @@ import { createServer as createHttpServer } from 'http';
 import { createServer as createHttpsServer } from 'https';
 import { join } from 'path';
 import morgan from 'morgan';
+import { initPush } from './utils/push.js';
 import { setupUploadDirectories } from './utils/fileSystem.js';
 
 console.log('isProduction: ' + isProduction);
@@ -26,6 +27,7 @@ if (isProduction) {
 }
 
 await setupUploadDirectories();
+initPush();
 setupRoutes(app);
 
 connect(mongoUri)

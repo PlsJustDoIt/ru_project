@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:ru_project/models/friend_request.dart';
 import 'package:ru_project/models/user.dart';
 import 'package:provider/provider.dart';
+import 'package:ru_project/providers/notification_provider.dart';
 import 'package:ru_project/providers/user_provider.dart';
+import 'package:ru_project/services/chat_event.dart';
 import 'package:ru_project/services/api_client.dart';
 import 'package:ru_project/services/friend_service.dart';
 import 'package:ru_project/services/logger.dart';
@@ -57,6 +61,7 @@ class _FriendsListSheetState extends State<FriendsListSheet> {
   late FriendService friendService;
   late ApiClient apiClient;
   late UserService userService;
+  StreamSubscription<FriendNotified>? _friendSub;
 
   bool get wantKeepAlive => true; // Important !
 
@@ -69,6 +74,48 @@ class _FriendsListSheetState extends State<FriendsListSheet> {
     userService = Provider.of<UserService>(context, listen: false);
     friends = userProvider.friends;
     logger.i('FriendsListSheet initialized with ${friends?.length} friends');
+    // Demande reçue ou acceptée pendant que la page est ouverte.
+    _friendSub = context
+        .read<NotificationProvider?>()
+        ?.friendBanners
+        .listen((_) => _reload());
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _friendSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _reload() => Future.wait([_loadFriendRequests(), _loadFriends()]);
+
+  Future<void> _loadFriendRequests() async {
+    try {
+      final response = await friendService.getFriendRequests();
+      if (!mounted) return;
+      setState(() {
+        friendRequests = response['friendRequests'];
+      });
+    } catch (e) {
+      logger.e('Error loading friend requests: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error loading friend requests: $e')),
+      );
+    }
+  }
+
+  Future<void> _loadFriends() async {
+    try {
+      final loaded = await friendService.getFriends();
+      if (!mounted || !userProvider.isConnected) return;
+      userProvider.setFriends(loaded);
+      setState(() => friends = loaded);
+    } catch (e) {
+      // La liste déjà connue reste affichée.
+      logger.e('FriendsListSheet: amis non rechargés: $e');
+    }
   }
 
   static String generatePrivateRoomName(String user1Id, String user2Id) {
@@ -130,27 +177,6 @@ class _FriendsListSheetState extends State<FriendsListSheet> {
 
   @override
   Widget build(BuildContext context) {
-    //super.build(context);
-    //recuperer les demandes d'amis
-    if (friendRequests == null) {
-      () async {
-        try {
-          Map<String, dynamic> response =
-              await friendService.getFriendRequests();
-          if (!mounted) return;
-          setState(() {
-            friendRequests = response['friendRequests'];
-          });
-        } catch (e) {
-          logger.e('Error loading friend requests: $e');
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error loading friend requests: $e')),
-          );
-        }
-      }();
-    }
-
     return Container(
       height: MediaQuery.of(context).size.height * 0.9,
       decoration: BoxDecoration(

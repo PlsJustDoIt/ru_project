@@ -56,6 +56,11 @@ class UserProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Une session est enregistrée sur l'appareil, même si le serveur n'a pas
+  /// répondu au lancement ([isConnected] est alors faux).
+  Future<bool> hasStoredSession() async =>
+      await secureStorage.getAccessToken() != null;
+
   void setUser(User? user) {
     if (user == null) {
       clearUserData();

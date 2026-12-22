@@ -8,6 +8,7 @@ import Message from '../../models/message.js';
 import User from '../../models/user.js';
 import { Types } from 'mongoose';
 import { socketHandler } from '../../utils/socket.js';
+import { pushPrivateMessage } from '../../utils/push.js';
 
 export const GLOBAL_ROOM = 'Global';
 /** Nombre de messages renvoyés par page d'historique. */
@@ -168,7 +169,8 @@ const sendMessageToRoom = (userId: string, roomName: string, message: messageCha
 
 // Notif in-app : prévient les participants d'un nouveau message, qu'ils aient
 // rejoint la room socket ou non (la socket persistante les rend conscients
-// partout). Privé -> ciblé sur l'autre participant ; Global -> tous.
+// partout). Privé -> ciblé sur l'autre participant, avec un push pour ses
+// appareils ; Global -> tous, sans push.
 const notifyNewMessage = (
     senderId: string,
     room: { name: string; participants?: { toString(): string }[] },
@@ -183,6 +185,14 @@ const notifyNewMessage = (
         const participantId = participant.toString();
         if (participantId !== senderId) {
             socketHandler.emitToUser('notify_message', participantId, payload);
+            // Non attendu : Firebase ne doit pas ralentir l'envoi du message.
+            void pushPrivateMessage({
+                recipientId: participantId,
+                senderId,
+                senderName: message.username,
+                roomName: room.name,
+                isAudio: message.audioUrl !== undefined,
+            });
         }
     }
 };

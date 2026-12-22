@@ -270,4 +270,33 @@ void main() {
     expect(conn.isConnected, isFalse);
     expect(conn.currentRoom, isNull);
   });
+
+  test('notify_friend -> friendEvents, payload invalide ignoré', () async {
+    final fake = FakeChatSocket();
+    final conn = makeConnection(fake);
+    await conn.connect();
+    final received = <FriendNotified>[];
+    conn.friendEvents.listen(received.add);
+
+    fake.fire('notify_friend', {'type': 'request', 'username': 'alice'});
+    fake.fire('notify_friend', [
+      {'type': 'accepted', 'username': 'bob'}
+    ]);
+    fake.fire('notify_friend', {'type': 'inconnu', 'username': 'carol'});
+    fake.fire('notify_friend', {'type': 'request'});
+    fake.fire('notify_friend', 'n\'importe quoi');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(received.map((e) => (e.accepted, e.username)),
+        [(false, 'alice'), (true, 'bob')]);
+  });
+
+  test('notify_friend est retiré à la déconnexion', () async {
+    final fake = FakeChatSocket();
+    final conn = makeConnection(fake);
+    await conn.connect();
+    expect(fake.handlers.keys, contains('notify_friend'));
+    conn.disconnect();
+    expect(fake.handlers, isEmpty);
+  });
 }

@@ -34,6 +34,7 @@
     "express-formidable": "^1.2.0",
     "express-rate-limit": "^8.3.0",
     "express-session": "^1.19.0",
+    "firebase-admin": "14.7.0",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.0",

@@ -20,6 +20,15 @@ import 'package:uuid/uuid.dart';
 /// Longueur max d'un message (alignée sur le backend).
 const int kMaxMessageLength = 2000;
 
+/// Signature de [openChat].
+typedef ChatOpener = Future<void> Function(
+  BuildContext context, {
+  required String roomName,
+  required String title,
+  required ru_project.User actualUser,
+  ru_project.Friend? friend,
+});
+
 /// Ouvre une conversation en plein écran.
 Future<void> openChat(
   BuildContext context, {
@@ -184,7 +193,10 @@ class ChatUiState extends State<ChatUi> {
   @override
   void dispose() {
     _sub?.cancel();
-    notifications.setCurrentRoom(null);
+    // Une autre conversation a pu s'ouvrir pendant la fermeture de celle-ci.
+    if (notifications.currentRoom == widget.roomName) {
+      notifications.setCurrentRoom(null);
+    }
     chatConnection.leave(widget.roomName);
     chatController.dispose();
     super.dispose();
