@@ -185,7 +185,7 @@ const getSectors = async (req: Request, res: Response) => {
 const getRestaurants = async (req: Request, res: Response) => {
     try {
         const restaurants = await Restaurant.find()
-            .select('restaurantId name address type zone')
+            .select('restaurantId name address type zone lat lon')
             .limit(200)
             .sort({ name: 1 });
         if (!restaurants || restaurants.length === 0) {
@@ -201,6 +201,7 @@ const getRestaurants = async (req: Request, res: Response) => {
                 ...(r.address ? { address: r.address } : {}),
                 ...(r.type ? { type: r.type } : {}),
                 ...(r.zone ? { zone: r.zone } : {}),
+                ...(r.lat !== undefined && r.lon !== undefined ? { lat: r.lat, lon: r.lon } : {}),
             })),
         });
     } catch (error) {

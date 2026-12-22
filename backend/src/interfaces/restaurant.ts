@@ -17,4 +17,6 @@ export interface crousResto {
     description: string;
     type?: string;
     zone?: string;
+    lat?: number;
+    lon?: number;
 }

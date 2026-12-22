@@ -222,10 +222,21 @@ interface RestoXmlAttrs {
     short_desc?: string;
     zone?: string;
     type?: string;
+    lat?: string;
+    lon?: string;
 }
 interface RestoXmlElement {
     $: RestoXmlAttrs;
     contact?: string | { _: string };
+}
+
+/** Position d'un resto, ou undefined si le flux n'en donne pas d'exploitable. */
+function parseCoordinates(lat?: string, lon?: string): { lat: number; lon: number } | undefined {
+    if (!lat?.trim() || !lon?.trim()) return undefined;
+    const position = { lat: Number(lat), lon: Number(lon) };
+    const valid = Math.abs(position.lat) <= 90 && Math.abs(position.lon) <= 180
+        && !(position.lat === 0 && position.lon === 0);
+    return valid ? position : undefined; // NaN échoue aux comparaisons
 }
 
 // Parse resto.xml : la liste complète des restos du CROUS BFC
@@ -248,6 +259,7 @@ async function fetchRestaurantsFromExternalAPI(): Promise<crousResto[]> {
                 description: decodeHtmlEntities(resto.$.short_desc ?? ''),
                 type: resto.$.type,
                 zone: resto.$.zone,
+                ...parseCoordinates(resto.$.lat, resto.$.lon),
             };
         })
         .filter(resto => resto.name.length > 0);
@@ -259,6 +271,7 @@ async function fetchRestaurantsFromExternalAPI(): Promise<crousResto[]> {
  * le dernier sync date de moins de 3 mois, le flux n'est PAS requêté (les
  * restos ne changent quasiment jamais). `force` court-circuite ce contrôle
  * (endpoint admin / première installation).
+ * Un catalogue sans aucune coordonnée (antérieur à la carte) est aussi périmé.
  * Idempotent — ne touche pas aux secteurs existants.
  */
 async function syncRestaurantsFromCrous(force = false): Promise<{ synced: number; skipped: boolean }> {
@@ -266,7 +279,10 @@ async function syncRestaurantsFromCrous(force = false): Promise<{ synced: number
         // `timestamps: true` : updatedAt = date du dernier sync (upsert $set)
         const latest = await Restaurant.findOne().sort({ updatedAt: -1 }).select('updatedAt');
         const ageMs = latest?.updatedAt ? Date.now() - latest.updatedAt.getTime() : Infinity;
-        if (ageMs < RESTAURANT_SYNC_MAX_AGE_MS) {
+        // « Aucune » et non « une manquante » : certains restos n'ont pas de position
+        // et relanceraient un sync à chaque démarrage.
+        const hasCoordinates = await Restaurant.exists({ lat: { $exists: true } });
+        if (ageMs < RESTAURANT_SYNC_MAX_AGE_MS && hasCoordinates) {
             logger.info('Sync CROUS : catalogue datant de moins de 3 mois, flux non requêté');
             return { synced: 0, skipped: true };
         }
@@ -283,6 +299,7 @@ async function syncRestaurantsFromCrous(force = false): Promise<{ synced: number
                     description: resto.description,
                     ...(resto.type ? { type: resto.type } : {}),
                     ...(resto.zone ? { zone: resto.zone } : {}),
+                    ...(resto.lat !== undefined ? { lat: resto.lat, lon: resto.lon } : {}),
                 },
                 $setOnInsert: { sectors: [] },
             },

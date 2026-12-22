@@ -9,6 +9,8 @@ interface IRestaurant extends Document {
     description: string;
     type?: string; // 'Restaurant', 'Cafétéria', 'Foodtruck'...
     zone?: string; // ville / zone CROUS, ex. 'Besançon'
+    lat?: number; // position (flux CROUS), toujours avec lon
+    lon?: number;
     createdAt?: Date; // via timestamps: true
     updatedAt?: Date; // = dernier sync CROUS du document
 }
@@ -21,6 +23,8 @@ const RestaurantSchema = new Schema({
     description: { type: String, required: true },
     type: { type: String },
     zone: { type: String },
+    lat: { type: Number },
+    lon: { type: Number },
 
 }, {
     timestamps: true,
