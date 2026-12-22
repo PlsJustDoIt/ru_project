@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Même identifiant que ANDROID_CHANNEL_ID dans backend/src/utils/push.ts -->
+    <string name="notification_channel_id" translatable="false">messages</string>
+    <string name="notification_channel_name">Messages et amis</string>
+    <color name="notification_color">#E11D2E</color>
+</resources>

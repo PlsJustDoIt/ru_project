@@ -16,7 +16,7 @@ import 'package:ru_project/services/menu_home_widget.dart';
 import 'package:ru_project/services/friend_service.dart';
 import 'package:ru_project/services/ginko_service.dart';
 import 'package:ru_project/services/logger.dart';
-import 'package:ru_project/services/push/push_gateway.dart';
+import 'package:ru_project/services/push/firebase_push_gateway.dart';
 import 'package:ru_project/services/push/push_service.dart';
 import 'package:ru_project/services/restaurant_service.dart';
 import 'package:ru_project/services/secure_storage.dart';
@@ -73,7 +73,7 @@ void main() async {
   final restaurantProvider = RestaurantProvider(restaurantService);
 
   final pushService =
-      PushService(dio: apiClient.dio, gateway: const NoPushGateway());
+      PushService(dio: apiClient.dio, gateway: createPushGateway());
 
   final sessionManager = SessionManager(
     authService: authService,
